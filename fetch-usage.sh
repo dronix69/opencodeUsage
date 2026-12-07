@@ -72,7 +72,41 @@ if [ "${schema_v2:-0}" = "1" ]; then
     model_expr="json_extract(data, '\$.model.id')"
 fi
 
-row=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" "
+# OpenCode writes the cost on each message, but since v2.2 it stores 0 even for
+# paid models, so estimate the missing cost from token counts and the models.dev
+# catalog OpenCode caches in the kv table (prices are USD per million tokens).
+# Messages that do record a cost keep using it, so nothing changes for them.
+used_models=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" \
+    "SELECT DISTINCT coalesce($provider_expr, 'local') || '::' || coalesce($model_expr, '') FROM $msg_table WHERE $role_filter;" 2>/dev/null)
+catalog=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" \
+    "SELECT json_extract(value, '\$.body') FROM kv WHERE key = 'models-dev:v2:catalog';" 2>/dev/null)
+prices_json=$(printf '%s' "$catalog" | jq -Rs --arg rows "$used_models" '
+    (fromjson? // {}) as $c
+    | reduce ($rows | split("\n")[] | select(length > 0)) as $key ({ }
+        ; ($key | index("::")) as $i
+        | if $i == null then .
+          else ($key[:$i]) as $prov
+          | ($key[$i + 2:]) as $model
+          | (($c[$prov] // {}) | (.models // {}) | (.[$model] // {}) | (.cost // {}) | (.text // {})) as $t
+          | ($t.input // {}) as $in
+          | ($t.output // {}) as $out
+          | ($in.cache // {}) as $cache
+          | .[$key] = {
+              i: ($in.price // 0),
+              cr: ($cache.read // $in.price // 0),
+              cw: (if ($cache.write | type) == "object" then ($cache.write | to_entries[0].value)
+                   elif $cache.write != null then $cache.write
+                   else ($in.price // 0) end),
+              o: ($out.price // 0),
+              r: ($out.reasoning // $out.price // 0)
+            }
+          end)
+' 2>/dev/null)
+[ -n "$prices_json" ] || prices_json='{}'
+# The sqlite3 CLI exposes bind parameters through .param, not argv.
+prices_param=$(printf '%s' "$prices_json" | sed "s/'/''/g")
+
+row=$(sqlite3 -readonly -cmd '.timeout 2000' -cmd ".param set ?1 '$prices_param'" "$db" "
 WITH w AS (
     SELECT
         CAST(strftime('%s', 'now', 'localtime', 'start of day') AS INTEGER) * 1000 AS today,
@@ -83,44 +117,69 @@ m AS (
     SELECT
         time_created,
         session_id,
-        coalesce(json_extract(data, '\$.cost'), 0) AS cost,
+        coalesce(json_extract(data, '\$.cost'), 0) AS cost_raw,
         coalesce(json_extract(data, '\$.tokens.input'), 0) AS tin,
         coalesce(json_extract(data, '\$.tokens.output'), 0) AS tout,
         coalesce(json_extract(data, '\$.tokens.reasoning'), 0) AS tre,
         coalesce(json_extract(data, '\$.tokens.cache.read'), 0) AS tcr,
-        coalesce(json_extract(data, '\$.tokens.cache.write'), 0) AS tcw
+        coalesce(json_extract(data, '\$.tokens.cache.write'), 0) AS tcw,
+        coalesce($provider_expr, 'local') || '::' || coalesce($model_expr, '') AS pkey
     FROM $msg_table
     WHERE $role_filter
+),
+pr AS (
+    SELECT key, value FROM json_each(?1)
+),
+pe AS (
+    SELECT
+        m.*,
+        coalesce((
+            m.tin * coalesce(json_extract(pr.value, '$.i'), 0)
+            + m.tcr * coalesce(json_extract(pr.value, '$.cr'), 0)
+            + m.tcw * coalesce(json_extract(pr.value, '$.cw'), 0)
+            + (m.tout + m.tre) * coalesce(json_extract(pr.value, '$.r'), 0)
+        ) / 1000000.0, 0) AS est_cost
+    FROM m LEFT JOIN pr ON pr.key = m.pkey
+),
+mc AS (
+    SELECT
+        time_created,
+        session_id,
+        tin, tout, tre, tcr, tcw,
+        CASE WHEN cost_raw > 0 THEN cost_raw ELSE est_cost END AS cost,
+        CASE WHEN cost_raw = 0 AND est_cost > 0 THEN 1 ELSE 0 END AS est
+    FROM pe
 )
 SELECT
-    coalesce(round(sum(CASE WHEN m.time_created >= w.today THEN m.cost END), 4), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.today THEN m.tin END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.today THEN m.tout END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.today THEN m.tre END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.today THEN m.tcr END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.today THEN m.tcw END), 0),
-    count(DISTINCT CASE WHEN m.time_created >= w.today THEN m.session_id END),
-    coalesce(round(sum(CASE WHEN m.time_created >= w.week THEN m.cost END), 4), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.week THEN m.tin END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.week THEN m.tout END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.week THEN m.tre END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.week THEN m.tcr END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.week THEN m.tcw END), 0),
-    count(DISTINCT CASE WHEN m.time_created >= w.week THEN m.session_id END),
-    coalesce(round(sum(CASE WHEN m.time_created >= w.month THEN m.cost END), 4), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.month THEN m.tin END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.month THEN m.tout END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.month THEN m.tre END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.month THEN m.tcr END), 0),
-    coalesce(sum(CASE WHEN m.time_created >= w.month THEN m.tcw END), 0),
-    count(DISTINCT CASE WHEN m.time_created >= w.month THEN m.session_id END),
-    coalesce(round(sum(m.cost), 4), 0),
-    coalesce(sum(m.tin), 0),
-    coalesce(sum(m.tout), 0),
-    coalesce(sum(m.tre), 0),
-    coalesce(sum(m.tcr), 0),
-    coalesce(sum(m.tcw), 0)
-FROM m, w
+    coalesce(round(sum(CASE WHEN mc.time_created >= w.today THEN mc.cost END), 4), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.today THEN mc.tin END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.today THEN mc.tout END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.today THEN mc.tre END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.today THEN mc.tcr END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.today THEN mc.tcw END), 0),
+    count(DISTINCT CASE WHEN mc.time_created >= w.today THEN mc.session_id END),
+    coalesce(round(sum(CASE WHEN mc.time_created >= w.week THEN mc.cost END), 4), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.week THEN mc.tin END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.week THEN mc.tout END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.week THEN mc.tre END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.week THEN mc.tcr END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.week THEN mc.tcw END), 0),
+    count(DISTINCT CASE WHEN mc.time_created >= w.week THEN mc.session_id END),
+    coalesce(round(sum(CASE WHEN mc.time_created >= w.month THEN mc.cost END), 4), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.month THEN mc.tin END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.month THEN mc.tout END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.month THEN mc.tre END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.month THEN mc.tcr END), 0),
+    coalesce(sum(CASE WHEN mc.time_created >= w.month THEN mc.tcw END), 0),
+    count(DISTINCT CASE WHEN mc.time_created >= w.month THEN mc.session_id END),
+    coalesce(round(sum(mc.cost), 4), 0),
+    coalesce(sum(mc.tin), 0),
+    coalesce(sum(mc.tout), 0),
+    coalesce(sum(mc.tre), 0),
+    coalesce(sum(mc.tcr), 0),
+    coalesce(sum(mc.tcw), 0),
+    coalesce(max(mc.est), 0)
+FROM mc, w
 " 2>/dev/null)
 
 [ -n "$row" ] || fail db_error "Could not read the OpenCode database."
@@ -135,6 +194,7 @@ t_cost=$(num "${1:-}")   t_in=$(num "${2:-}")   t_out=$(num "${3:-}")   t_re=$(n
 w_cost=$(num "${8:-}")   w_in=$(num "${9:-}")   w_out=$(num "${10:-}")  w_re=$(num "${11:-}")  w_cr=$(num "${12:-}")  w_cw=$(num "${13:-}")  w_n=$(num "${14:-}")
 m_cost=$(num "${15:-}")  m_in=$(num "${16:-}")  m_out=$(num "${17:-}")  m_re=$(num "${18:-}")  m_cr=$(num "${19:-}")  m_cw=$(num "${20:-}")  m_n=$(num "${21:-}")
 a_cost=$(num "${22:-}")  a_in=$(num "${23:-}")  a_out=$(num "${24:-}")  a_re=$(num "${25:-}")  a_cr=$(num "${26:-}")  a_cw=$(num "${27:-}")
+est_cost=$(num "${28:-}")
 
 # Recent seven-day usage for the chart and provider summary.
 daily_json=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" "
@@ -227,6 +287,7 @@ jq -cn --argjson now "$now" \
     --argjson ai "$a_in" --argjson ao "$a_out" --argjson ar "$a_re" --argjson acr "$a_cr" --argjson acw "$a_cw" \
     --argjson daily "$daily_json" --argjson providers "$providers_json" --argjson models "$models_count" \
     --argjson tokens5h "$tokens_5h" \
+    --argjson est "$est_cost" \
     --argjson limits "$limits_json" \
     '{
         status: "ok",
@@ -236,6 +297,7 @@ jq -cn --argjson now "$now" \
         providers: $providers,
         models: $models,
         tokens_last_5h: $tokens5h,
+        cost_estimated: ($est == 1),
         limits: $limits,
         windows: {
             today: {

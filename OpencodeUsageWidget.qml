@@ -10,6 +10,7 @@ PluginComponent {
 
     property bool showTokens: pluginData.showTokens !== false
     property bool showSessions: pluginData.showSessions !== false
+    property bool showCostInBar: pluginData.showCostInBar === true
     property int costAlertUsd: pluginData.costAlertUsd || 0
     property string pluginDir: {
         var url = Qt.resolvedUrl(".")
@@ -84,7 +85,9 @@ PluginComponent {
     function fmtMoney(value) {
         var amount = parseFloat(value)
         if (!isFinite(amount)) return "--"
-        return "$" + amount.toFixed(2)
+        // Very small amounts would round to $0.00, which reads as "no data".
+        var text = amount > 0 && amount < 0.01 ? "$" + amount.toFixed(4) : "$" + amount.toFixed(2)
+        return (costEstimated && amount > 0 ? "~" : "") + text
     }
 
     function fmtTokens(value) {
@@ -123,6 +126,11 @@ PluginComponent {
     }
 
     // --- OpenCode Go subscription limits (from the API) ---
+
+    // OpenCode stopped recording per-message costs, so fetch-usage.sh estimates them
+    // from token counts and models.dev prices; mark those totals as approximate.
+    readonly property bool costEstimated: usageData !== null && usageData.status === "ok"
+        && usageData.cost_estimated === true
 
     function limitsAvailable() {
         return usageData !== null && usageData.limits !== undefined && usageData.limits.available === true
@@ -186,6 +194,7 @@ PluginComponent {
     function pillText() {
         var today = windowData("today")
         if (!today) return "-"
+        if (showCostInBar) return fmtMoney(today.cost)
         var tokens = tokensTotal(today)
         if (tokens > 0 || !limitsAvailable()) return fmtTokens(tokens)
         return limitPercent("rolling") + "%"
@@ -329,6 +338,15 @@ PluginComponent {
                         color: Theme.surfaceTextMedium
                         font.pixelSize: Theme.fontSizeSmall
                     }
+                }
+
+                StyledText {
+                    visible: root.costEstimated
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: I18n.trFor("opencodeUsage", "Cost is estimated from token counts and models.dev pricing.")
+                    color: Theme.surfaceTextMedium
+                    font.pixelSize: Theme.fontSizeSmall
                 }
 
                 StyledText {

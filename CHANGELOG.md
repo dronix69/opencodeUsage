@@ -9,6 +9,11 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Corregido
 
+- El coste dejó de mostrarse en `0`: desde OpenCode 2.2 el campo `cost` de cada
+  mensaje se guarda en `0` incluso con modelos de pago. Ahora, cuando vale `0`,
+  el coste se estima desde los tokens del mensaje y los precios de models.dev que
+  OpenCode cachea en la tabla `kv`. Los mensajes que sí traen coste lo conservan.
+  El total estimado se marca con `~` y un aviso en el panel.
 - Lectura de `opencode.db` compatible con el esquema nuevo de OpenCode: los
   tokens se consultan ahora en `session_message` (la tabla `message` dejó de
   recibir escrituras tras la migración), por lo que el gráfico dejó de
@@ -21,6 +26,7 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Añadido
 
+- Ajuste `Show Cost in Bar` para mostrar el coste de hoy en la barra en lugar de los tokens.
 - Conteo local de tokens Go en las últimas 5 horas junto al porcentaje de la API.
 - Tooltip con fecha y tokens al pasar el cursor por cada punto del gráfico.
 

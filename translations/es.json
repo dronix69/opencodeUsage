@@ -139,5 +139,14 @@
   },
   "R refresh  ·  local OpenCode database": {
     "R refresh  ·  local OpenCode database": "Base de datos local + límites de opencode.ai"
+  },
+  "Show Cost in Bar": {
+    "Show Cost in Bar": "Mostrar coste en la barra"
+  },
+  "Show today's cost in the bar pill instead of today's tokens.": {
+    "Show today's cost in the bar pill instead of today's tokens.": "Muestra el coste de hoy en la barra en lugar de los tokens de hoy."
+  },
+  "Cost is estimated from token counts and models.dev pricing.": {
+    "Cost is estimated from token counts and models.dev pricing.": "El coste se estima a partir de los tokens y los precios de models.dev."
   }
 }

@@ -18,7 +18,10 @@ stores your API key.
 ## Features
 
 - Bar pill with today's token usage (turns red when today's cost passes a
-  configurable threshold).
+  configurable threshold). Can show today's cost instead.
+- Cost comes from what OpenCode records; when that field is `0` (OpenCode ≥ 2.2)
+  it is estimated from token counts and the models.dev prices OpenCode caches in
+  its own database.
 - Popout panel with:
   - Summary cards: tokens (7D), cost (7D) and number of models.
   - Share line: today / 7D / 30D as a percentage of total usage.
@@ -91,6 +94,7 @@ auth.json ──► opencode.ai API ─┘
 | Refresh Interval | `60` | How often to re-read the database (15–300 s) |
 | Show Tokens | `true` | Show input/output/reasoning/cache token counts |
 | Show Session Count | `true` | Show session counts per window |
+| Show Cost in Bar | `false` | Show today's cost in the bar instead of tokens |
 | Daily Cost Alert | `0` | Turn the bar pill red when today's cost reaches this amount (`0` disables) |
 
 ## Translations

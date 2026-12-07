@@ -39,6 +39,13 @@ PluginSettings {
         defaultValue: true
     }
 
+    ToggleSetting {
+        settingKey: "showCostInBar"
+        label: I18n.trFor("opencodeUsage", "Show Cost in Bar")
+        description: I18n.trFor("opencodeUsage", "Show today's cost in the bar pill instead of today's tokens.")
+        defaultValue: false
+    }
+
     SliderSetting {
         settingKey: "costAlertUsd"
         label: I18n.trFor("opencodeUsage", "Daily Cost Alert")

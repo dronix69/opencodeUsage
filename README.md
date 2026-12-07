@@ -17,7 +17,10 @@ clave de API.
 ## Características
 
 - Indicador en la barra con los tokens de hoy (se pone rojo cuando el coste de
-  hoy supera el umbral configurado).
+  hoy supera el umbral configurado). Opcionalmente muestra el coste de hoy.
+- El coste se toma del que registra OpenCode y, cuando ese campo viene a `0`
+  (OpenCode ≥ 2.2), se estima con los tokens y los precios de models.dev que
+  OpenCode guarda en su propia base de datos.
 - Panel emergente con:
   - Tarjetas de resumen: tokens (7D), coste (7D) y número de modelos.
   - Línea de reparto: hoy / 7D / 30D como porcentaje del total.
@@ -91,6 +94,7 @@ auth.json ──► API de opencode.ai ─┘
 | Refresh Interval | `60` | Cada cuánto releer la base de datos (15–300 s) |
 | Show Tokens | `true` | Mostrar conteos de tokens de entrada/salida/razonamiento/caché |
 | Show Session Count | `true` | Mostrar el número de sesiones por ventana |
+| Show Cost in Bar | `false` | Mostrar el coste de hoy en la barra en lugar de los tokens |
 | Daily Cost Alert | `0` | Poner el indicador en rojo cuando el coste de hoy llegue a este monto (`0` desactiva) |
 
 ## Traducciones
