@@ -146,6 +146,28 @@ PluginComponent {
         return data ? (Number(data.percent) || 0) : 0
     }
 
+    // The API reports whole percentages, so a small but real usage arrives as 0.
+    // When the rolling bucket says 0 % but the local count found Go tokens in the
+    // same window, show "<1%" instead of implying there was no usage at all.
+    function limitPercentText(key) {
+        var percent = limitPercent(key)
+        if (percent > 0) return percent + "%"
+        if (key === "rolling" && usageData && Number(usageData.tokens_last_5h) > 0)
+            return "<1%"
+        return "0%"
+    }
+
+    // Local activity inside the Go 5-hour bucket. The API percentage counts
+    // requests, so show both: the replies that drive it and the tokens they used.
+    function localFiveHourText() {
+        if (!usageData || usageData.tokens_last_5h === undefined) return ""
+        var tokens = fmtTokens(usageData.tokens_last_5h)
+        if (usageData.requests_last_5h !== undefined)
+            return I18n.trFor("opencodeUsage", "%1 requests · %2 Go tokens in the 5h window (local)")
+                .arg(usageData.requests_last_5h).arg(tokens)
+        return I18n.trFor("opencodeUsage", "%1 Go tokens in the last 5h (local)").arg(tokens)
+    }
+
     function limitReset(key) {
         var data = limitFor(key)
         if (!data || !data.resetsAt) return ""
@@ -622,6 +644,7 @@ PluginComponent {
                             anchors.centerIn: parent
                             text: {
                                 var item = usageChart.chartData[chartArea.hoveredIndex]
+                                if (!item) return ""
                                 return item.date + " · " + root.fmtTokens(item.tokens) + " " +
                                     I18n.trFor("opencodeUsage", "tokens")
                             }
@@ -721,7 +744,7 @@ PluginComponent {
                                     StyledText {
                                         id: limitPercent
                                         text: root.limitsAvailable()
-                                            ? (root.limitPercent(modelData.key) + "%")
+                                            ? root.limitPercentText(modelData.key)
                                             : I18n.trFor("opencodeUsage", "No API key")
                                         color: Theme.surfaceText
                                         font.pixelSize: Theme.fontSizeSmall
@@ -754,8 +777,7 @@ PluginComponent {
 
                                 StyledText {
                                     visible: modelData.key === "rolling" && root.usageData && root.usageData.tokens_last_5h !== undefined
-                                    text: I18n.trFor("opencodeUsage", "%1 Go tokens in the last 5h (local)")
-                                        .arg(root.fmtTokens(root.usageData.tokens_last_5h))
+                                    text: root.localFiveHourText()
                                     color: Theme.surfaceVariantText
                                     font.pixelSize: Theme.fontSizeSmall
                                 }

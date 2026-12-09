@@ -28,8 +28,8 @@ stores your API key.
   - Provider breakdown with progress bar.
   - Recent usage chart for the last 7 days with per-day hover details.
   - **OpenCode Go limits**: rolling (5 h), weekly and monthly percentages with a
-    reset countdown; the rolling limit also shows locally recorded Go tokens for
-    the last 5 hours.
+    reset countdown; the rolling limit also shows the local replies and Go tokens
+    for that same 5-hour window.
 - Spanish translations included (`translations/es.json`).
 
 ## Requirements

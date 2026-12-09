@@ -27,8 +27,8 @@ clave de API.
   - Desglose por proveedor con barra de progreso.
   - Gráfico de uso de los últimos 7 días con detalle por día al pasar el cursor.
   - **Límites de OpenCode Go**: rolling (5 h), semanal y mensual con porcentaje
-    consumido y cuenta atrás de reinicio; junto al rolling se muestra el conteo
-    local de tokens Go de las últimas 5 horas.
+    consumido y cuenta atrás de reinicio; junto al rolling se muestran las
+    respuestas y el conteo local de tokens Go de esa misma ventana de 5 h.
 - Traducciones al español incluidas (`translations/es.json`).
 
 ## Requisitos

@@ -14,6 +14,17 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
   actual de Dux Shell.
 - Eliminado `translations/es.tmp.json`, un archivo temporal vacío que se había
   colado en el repositorio.
+- El contador local de tokens Go de 5 h ahora usa la misma ventana que la API
+  (`resetsAt` menos 5 h) en lugar de una ventana móvil desde la hora actual, que
+  incluía uso fuera del cupo.
+- El porcentaje de 5 h muestra `<1%` cuando la API devuelve 0 pero el contador
+  local encuentra tokens, para no dar la impresión de que no hubo uso.
+- La fila de 5 h muestra también el número de respuestas de la ventana: el cupo
+  de OpenCode Go se mide en peticiones, así que es el dato que explica el
+  porcentaje de la API.
+- Corregido el error `Cannot read property 'date' of undefined` que el tooltip
+  del gráfico escribía en el registro cada minuto cuando el índice apuntaba
+  fuera de los datos tras un refresco.
 - El coste dejó de mostrarse en `0`: desde OpenCode 2.2 el campo `cost` de cada
   mensaje se guarda en `0` incluso con modelos de pago. Ahora, cuando vale `0`,
   el coste se estima desde los tokens del mensaje y los precios de models.dev que

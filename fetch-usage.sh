@@ -260,7 +260,32 @@ WHERE $role_filter
 " 2>/dev/null)
 models_count=$(num "$models_count")
 
-# Local OpenCode Go tokens in the same rolling 5-hour window as the quota API.
+# OpenCode Go subscription limits, from the API using the local auth.json key.
+limits_json=$(fetch_go_limits)
+[ -n "$limits_json" ] || limits_json='{"available":false,"reason":"error"}'
+
+# The API reports the end of the current 5-hour bucket in resetsAt, so the local
+# count has to follow that bucket instead of a plain window from now: the bucket
+# can end in the future, and then "now minus 5h" includes usage the API ignores.
+window_start=$(printf '%s' "$limits_json" | jq -r '
+    (.rolling.resetsAt // empty) as $r
+    | ($r | sub("\\.[0-9]+Z$"; "Z") | fromdate?) as $end
+    | if $end == null then empty else $end - 18000 end
+' 2>/dev/null)
+case "$window_start" in
+    ''|*[!0-9]*) window_start=$((now - 18000)) ;;
+esac
+# Keep the window inside the last five hours even if the API reports a stale or
+# future resetsAt, which happens right after a bucket rolls over.
+if [ "$window_start" -gt "$now" ]; then
+    window_start=$now
+fi
+if [ "$window_start" -lt $((now - 18000)) ]; then
+    window_start=$((now - 18000))
+fi
+window_start_ms=$((window_start * 1000))
+
+# Local OpenCode Go tokens in the same 5-hour bucket as the quota API.
 tokens_5h=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" "
 SELECT coalesce(sum(
     coalesce(json_extract(data, '\$.tokens.input'), 0) +
@@ -272,13 +297,20 @@ SELECT coalesce(sum(
 FROM $msg_table
 WHERE $role_filter
   AND $provider_expr = 'opencode-go'
-  AND time_created >= CAST(strftime('%s', 'now', '-5 hours') AS INTEGER) * 1000
+  AND time_created >= $window_start_ms
 " 2>/dev/null)
 tokens_5h=$(num "$tokens_5h")
 
-# OpenCode Go subscription limits, from the API using the local auth.json key.
-limits_json=$(fetch_go_limits)
-[ -n "$limits_json" ] || limits_json='{"available":false,"reason":"error"}'
+# Assistant replies in the same bucket. The Go 5-hour allowance is measured in
+# requests, not tokens, so this is the number that drives the API percentage.
+requests_5h=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" "
+SELECT count(*)
+FROM $msg_table
+WHERE $role_filter
+  AND $provider_expr = 'opencode-go'
+  AND time_created >= $window_start_ms
+" 2>/dev/null)
+requests_5h=$(num "$requests_5h")
 
 jq -cn --argjson now "$now" \
     --argjson tc "$t_cost" --argjson ti "$t_in" --argjson to "$t_out" --argjson tr "$t_re" --argjson tcr "$t_cr" --argjson tcw "$t_cw" --argjson tn "$t_n" \
@@ -287,6 +319,7 @@ jq -cn --argjson now "$now" \
     --argjson ai "$a_in" --argjson ao "$a_out" --argjson ar "$a_re" --argjson acr "$a_cr" --argjson acw "$a_cw" \
     --argjson daily "$daily_json" --argjson providers "$providers_json" --argjson models "$models_count" \
     --argjson tokens5h "$tokens_5h" \
+    --argjson req5h "$requests_5h" \
     --argjson est "$est_cost" \
     --argjson limits "$limits_json" \
     '{
@@ -297,6 +330,7 @@ jq -cn --argjson now "$now" \
         providers: $providers,
         models: $models,
         tokens_last_5h: $tokens5h,
+        requests_last_5h: $req5h,
         cost_estimated: ($est == 1),
         limits: $limits,
         windows: {
