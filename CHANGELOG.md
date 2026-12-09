@@ -9,6 +9,11 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Corregido
 
+- `plugin.json`: la URL de `$schema` apuntaba a `AvengeMedia/DankMaterialShell`,
+  repositorio que ya no existe (404). Ahora apunta al esquema del repositorio
+  actual de Dux Shell.
+- Eliminado `translations/es.tmp.json`, un archivo temporal vacío que se había
+  colado en el repositorio.
 - El coste dejó de mostrarse en `0`: desde OpenCode 2.2 el campo `cost` de cada
   mensaje se guarda en `0` incluso con modelos de pago. Ahora, cuando vale `0`,
   el coste se estima desde los tokens del mensaje y los precios de models.dev que
