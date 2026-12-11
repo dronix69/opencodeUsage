@@ -229,26 +229,63 @@ FROM days LEFT JOIN usage ON usage.day = days.day
 " 2>/dev/null)
 [ -n "$daily_json" ] || daily_json='[]'
 
-providers_json=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" "
-WITH bounds AS (
-    SELECT CAST(strftime('%s', 'now', 'localtime', '-6 days', 'start of day') AS INTEGER) * 1000 AS since
+providers_json=$(sqlite3 -readonly -cmd '.timeout 2000' -cmd ".param set ?1 '$prices_param'" "$db" "
+WITH w AS (
+    SELECT
+        CAST(strftime('%s', 'now', 'localtime', '-6 days', 'start of day') AS INTEGER) * 1000 AS since,
+        CAST(strftime('%s', 'now', 'localtime', 'start of month') AS INTEGER) * 1000 AS month_since
 ),
-providers AS (
+pr AS (
+    SELECT key, value FROM json_each(?1)
+),
+m AS (
     SELECT
         coalesce($provider_expr, 'local') AS name,
-        coalesce(sum(
-            coalesce(json_extract(data, '\$.tokens.input'), 0) +
-            coalesce(json_extract(data, '\$.tokens.output'), 0) +
-            coalesce(json_extract(data, '\$.tokens.reasoning'), 0) +
-            coalesce(json_extract(data, '\$.tokens.cache.read'), 0) +
-            coalesce(json_extract(data, '\$.tokens.cache.write'), 0)
-        ), 0) AS tokens,
-        count(DISTINCT $model_expr) AS models
-    FROM $msg_table, bounds
-    WHERE $role_filter AND time_created >= bounds.since
+        $model_expr AS model,
+        time_created,
+        coalesce(json_extract(data, '\$.cost'), 0) AS cost_raw,
+        coalesce(json_extract(data, '\$.tokens.input'), 0) AS tin,
+        coalesce(json_extract(data, '\$.tokens.output'), 0) AS tout,
+        coalesce(json_extract(data, '\$.tokens.reasoning'), 0) AS tre,
+        coalesce(json_extract(data, '\$.tokens.cache.read'), 0) AS tcr,
+        coalesce(json_extract(data, '\$.tokens.cache.write'), 0) AS tcw,
+        coalesce($provider_expr, 'local') || '::' || coalesce($model_expr, '') AS pkey
+    FROM $msg_table, w
+    WHERE $role_filter AND time_created >= (SELECT min(since, month_since) FROM w)
+),
+pe AS (
+    SELECT
+        m.*,
+        coalesce((
+            m.tin * coalesce(json_extract(pr.value, '\$.i'), 0)
+            + m.tcr * coalesce(json_extract(pr.value, '\$.cr'), 0)
+            + m.tcw * coalesce(json_extract(pr.value, '\$.cw'), 0)
+            + (m.tout + m.tre) * coalesce(json_extract(pr.value, '\$.r'), 0)
+        ) / 1000000.0, 0) AS est_cost
+    FROM m LEFT JOIN pr ON pr.key = m.pkey
+),
+mc AS (
+    SELECT
+        name, model, time_created,
+        tin + tout + tre + tcr + tcw AS tokens,
+        CASE WHEN cost_raw > 0 THEN cost_raw ELSE est_cost END AS cost
+    FROM pe
+),
+weekly AS (
+    SELECT
+        name,
+        sum(CASE WHEN time_created >= (SELECT since FROM w) THEN tokens ELSE 0 END) AS tokens,
+        sum(CASE WHEN time_created >= (SELECT month_since FROM w) THEN tokens ELSE 0 END) AS tokens_month,
+        round(sum(CASE WHEN time_created >= (SELECT since FROM w) THEN cost ELSE 0 END), 4) AS cost,
+        count(DISTINCT CASE WHEN time_created >= (SELECT since FROM w) THEN model END) AS models
+    FROM mc
     GROUP BY name
+    HAVING sum(CASE WHEN time_created >= (SELECT since FROM w) THEN 1 ELSE 0 END) > 0
 )
-SELECT coalesce(json_group_array(json_object('name', name, 'tokens', tokens, 'models', models)), '[]') FROM providers
+SELECT coalesce(json_group_array(json_object(
+    'name', name, 'tokens', tokens, 'tokens_month', tokens_month,
+    'cost', cost, 'models', models
+)), '[]') FROM weekly
 " 2>/dev/null)
 [ -n "$providers_json" ] || providers_json='[]'
 

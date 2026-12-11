@@ -14,27 +14,6 @@
   "This Month": {
     "This Month": "Este mes"
   },
-  "Input tokens: %1": {
-    "Input tokens: %1": "Tokens de entrada: %1"
-  },
-  "Output tokens: %1": {
-    "Output tokens: %1": "Tokens de salida: %1"
-  },
-  "Reasoning tokens: %1": {
-    "Reasoning tokens: %1": "Tokens de razonamiento: %1"
-  },
-  "Cache read tokens: %1": {
-    "Cache read tokens: %1": "Tokens de caché (lectura): %1"
-  },
-  "Cache write tokens: %1": {
-    "Cache write tokens: %1": "Tokens de caché (escritura): %1"
-  },
-  "%1 session": {
-    "%1 session": "%1 sesión"
-  },
-  "%1 sessions": {
-    "%1 sessions": "%1 sesiones"
-  },
   "OpenCode database not found.": {
     "OpenCode database not found.": "No se encontró la base de datos de OpenCode."
   },
@@ -56,20 +35,8 @@
   "Refresh Interval": {
     "Refresh Interval": "Intervalo de actualización"
   },
-  "How often to re-read the OpenCode database.": {
-    "How often to re-read the OpenCode database.": "Cada cuánto releer la base de datos de OpenCode."
-  },
-  "Show Tokens": {
-    "Show Tokens": "Mostrar tokens"
-  },
-  "Show input, output, and reasoning token counts in the popout.": {
-    "Show input, output, and reasoning token counts in the popout.": "Mostrar los conteos de tokens de entrada, salida y razonamiento en el panel emergente."
-  },
-  "Show Session Count": {
-    "Show Session Count": "Mostrar número de sesiones"
-  },
-  "Show how many sessions fall in each window in the popout.": {
-    "Show how many sessions fall in each window in the popout.": "Mostrar cuántas sesiones caen en cada ventana en el panel emergente."
+  "How often to re-read the database and request your OpenCode Go limits from opencode.ai.": {
+    "How often to re-read the database and request your OpenCode Go limits from opencode.ai.": "Cada cuánto releer la base de datos y consultar tus límites de OpenCode Go en opencode.ai."
   },
   "Daily Cost Alert": {
     "Daily Cost Alert": "Alerta de coste diario"
@@ -140,8 +107,8 @@
   "No API key": {
     "No API key": "Sin clave API"
   },
-  "R refresh  ·  local OpenCode database": {
-    "R refresh  ·  local OpenCode database": "Base de datos local + límites de opencode.ai"
+  "Auto-refresh every %1 s  ·  local database + opencode.ai limits": {
+    "Auto-refresh every %1 s  ·  local database + opencode.ai limits": "Actualiza cada %1 s · base de datos local + límites de opencode.ai"
   },
   "Show Cost in Bar": {
     "Show Cost in Bar": "Mostrar coste en la barra"
@@ -151,5 +118,8 @@
   },
   "Cost is estimated from token counts and models.dev pricing.": {
     "Cost is estimated from token counts and models.dev pricing.": "El coste se estima a partir de los tokens y los precios de models.dev."
+  },
+  "Local data": {
+    "Local data": "Datos locales"
   }
 }

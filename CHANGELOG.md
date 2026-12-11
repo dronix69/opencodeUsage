@@ -9,6 +9,20 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Panel: el desglose por proveedor muestra ahora el coste de cada proveedor en
+  los últimos 7 días y sus tokens del mes, en lugar del total global repetido en
+  todas las filas.
+- Eliminados los ajustes **Mostrar tokens** y **Mostrar número de sesiones**, que
+  no tenían efecto; también se quitaron sus entradas del README y las
+  traducciones asociadas.
+- Pie del panel: se elimina el atajo `R refresh`, que no existía, y se indica el
+  intervalo real de actualización y que cada refresco consulta opencode.ai.
+- Descripción del plugin, ajuste de intervalo y README: aclaran que cada refresco
+  envía la clave de OpenCode Go de `auth.json` a `opencode.ai` para leer los
+  límites de suscripción.
+- Tamaños fijos del panel (tarjetas, insignias, gráfico y barras) reemplazados por
+  tokens de `Theme`.
+
 - `plugin.json`: la URL de `$schema` apuntaba a `AvengeMedia/DankMaterialShell`,
   repositorio que ya no existe (404). Ahora apunta al esquema del repositorio
   actual de Dux Shell.

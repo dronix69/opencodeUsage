@@ -7,8 +7,10 @@ de [OpenCode](https://opencode.ai) en la barra y en un panel detallado: tokens y
 coste de hoy, los últimos 7 días y el mes actual, gráfico de uso reciente,
 proveedores, modelos y los límites de tu suscripción **OpenCode Go**.
 
-Todo se lee en local. Sin cuenta, sin telemetría y el plugin nunca guarda tu
-clave de API.
+Todo se lee en local, salvo la consulta a `opencode.ai` para los límites de tu
+suscripción OpenCode Go: cada vez que el plugin se actualiza, lee la clave Go de
+`auth.json` y la envía a ese endpoint. Sin cuenta, sin telemetría y el plugin
+nunca guarda tu clave de API.
 
 ## Captura
 
@@ -91,9 +93,7 @@ auth.json ──► API de opencode.ai ─┘
 
 | Ajuste | Por defecto | Descripción |
 | --- | --- | --- |
-| Refresh Interval | `60` | Cada cuánto releer la base de datos (15–300 s) |
-| Show Tokens | `true` | Mostrar conteos de tokens de entrada/salida/razonamiento/caché |
-| Show Session Count | `true` | Mostrar el número de sesiones por ventana |
+| Refresh Interval | `60` | Cada cuánto releer la base de datos y consultar los límites en opencode.ai (15–300 s) |
 | Show Cost in Bar | `false` | Mostrar el coste de hoy en la barra en lugar de los tokens |
 | Daily Cost Alert | `0` | Poner el indicador en rojo cuando el coste de hoy llegue a este monto (`0` desactiva) |
 

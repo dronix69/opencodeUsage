@@ -8,8 +8,6 @@ PluginComponent {
     id: root
     pluginId: "opencodeUsage"
 
-    property bool showTokens: pluginData.showTokens !== false
-    property bool showSessions: pluginData.showSessions !== false
     property bool showCostInBar: pluginData.showCostInBar === true
     property int costAlertUsd: pluginData.costAlertUsd || 0
     property string pluginDir: {
@@ -202,17 +200,6 @@ PluginComponent {
                I18n.trFor("opencodeUsage", "tokens this week")
     }
 
-    function tokenLines(win) {
-        if (!showTokens || !win) return []
-        return [
-            I18n.trFor("opencodeUsage", "Input tokens: %1").arg(fmtTokens(win.tokens_input)),
-            I18n.trFor("opencodeUsage", "Output tokens: %1").arg(fmtTokens(win.tokens_output)),
-            I18n.trFor("opencodeUsage", "Reasoning tokens: %1").arg(fmtTokens(win.tokens_reasoning)),
-            I18n.trFor("opencodeUsage", "Cache read tokens: %1").arg(fmtTokens(win.tokens_cache_read)),
-            I18n.trFor("opencodeUsage", "Cache write tokens: %1").arg(fmtTokens(win.tokens_cache_write))
-        ]
-    }
-
     function pillText() {
         var today = windowData("today")
         if (!today) return "-"
@@ -316,7 +303,7 @@ PluginComponent {
 
     // --- Popout ---
 
-    popoutWidth: 420
+    popoutWidth: Theme.listItemHeight * 7 + Theme.spacingL * 2
     popoutHeight: 0
     popoutContent: Component {
         PopoutComponent {
@@ -393,7 +380,7 @@ PluginComponent {
 
                         delegate: StyledRect {
                             width: (parent.width - Theme.spacingS * 2) / 3
-                            height: 58
+                            height: Theme.listItemHeight
                             radius: Theme.cornerRadius
                             color: Theme.surfaceContainerHigh
 
@@ -478,14 +465,14 @@ PluginComponent {
                                 StyledRect {
                                     id: providerBadge
                                     width: badgeText.implicitWidth + Theme.spacingS * 2
-                                    height: 22
+                                    height: Theme.iconSizeMedium + Theme.spacingXXS
                                     radius: height / 2
                                     color: Theme.surfaceContainerHighest
 
                                     StyledText {
                                         id: badgeText
                                         anchors.centerIn: parent
-                                        text: root.fmtMoney(root.windowData("week") ? root.windowData("week").cost : 0) + " / 7D"
+                                        text: root.fmtMoney(modelData.cost) + " / 7D"
                                         color: Theme.surfaceText
                                         font.pixelSize: Theme.fontSizeSmall
                                     }
@@ -494,7 +481,8 @@ PluginComponent {
 
                             StyledText {
                                 text: root.fmtTokens(modelData.tokens) + "  ·  7D  ·  " +
-                                      root.fmtTokens(root.tokensTotal(root.windowData("month"))) + "  ·  30D  ·  " +
+                                      root.fmtTokens(Number(modelData.tokens_month) || 0) +
+                                      "  ·  30D  ·  " +
                                       I18n.trFor("opencodeUsage", "local data")
                                 color: Theme.surfaceVariantText
                                 font.pixelSize: Theme.fontSizeSmall
@@ -502,8 +490,8 @@ PluginComponent {
 
                             Rectangle {
                                 width: parent.width
-                                height: 4
-                                radius: 2
+                                height: Theme.spacingXS
+                                radius: height / 2
                                 color: Theme.outlineVariant
 
                                 Rectangle {
@@ -528,7 +516,7 @@ PluginComponent {
                 Item {
                     id: chartArea
                     width: parent.width
-                    height: 112
+                    height: Theme.listItemHeight * 2
                     property int hoveredIndex: -1
                     onHoveredIndexChanged: usageChart.requestPaint()
 
@@ -724,7 +712,7 @@ PluginComponent {
 
                                     StyledRect {
                                         width: limitText.implicitWidth + Theme.spacingS * 2
-                                        height: 20
+                                        height: Theme.iconSizeMedium
                                         radius: height / 2
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.16)
@@ -756,8 +744,8 @@ PluginComponent {
                                 Rectangle {
                                     visible: root.limitsAvailable()
                                     width: parent.width
-                                    height: 4
-                                    radius: 2
+                                    height: Theme.spacingXS
+                                    radius: height / 2
                                     color: Theme.outlineVariant
 
                                     Rectangle {
@@ -788,7 +776,8 @@ PluginComponent {
 
                 StyledText {
                     width: parent.width
-                    text: I18n.trFor("opencodeUsage", "R refresh  ·  local OpenCode database")
+                    text: I18n.trFor("opencodeUsage", "Auto-refresh every %1 s  ·  local database + opencode.ai limits")
+                        .arg((root.pluginData && root.pluginData.refreshInterval) || 60)
                     color: Theme.surfaceTextMedium
                     font.pixelSize: Theme.fontSizeSmall
                     horizontalAlignment: Text.AlignHCenter

@@ -8,8 +8,10 @@ panel: tokens and cost for today, the last 7 days and the current month, a
 recent usage chart, providers, models, and your **OpenCode Go** subscription
 limits.
 
-Everything is read locally. No account, no telemetry, and the plugin never
-stores your API key.
+Everything is read locally, except the request to `opencode.ai` for your
+OpenCode Go subscription limits: on every refresh the plugin reads the Go key
+from `auth.json` and sends it to that endpoint. No account, no telemetry, and
+the plugin never stores your API key.
 
 ## Screenshot
 
@@ -91,9 +93,7 @@ auth.json ──► opencode.ai API ─┘
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Refresh Interval | `60` | How often to re-read the database (15–300 s) |
-| Show Tokens | `true` | Show input/output/reasoning/cache token counts |
-| Show Session Count | `true` | Show session counts per window |
+| Refresh Interval | `60` | How often to re-read the database and query opencode.ai limits (15–300 s) |
 | Show Cost in Bar | `false` | Show today's cost in the bar instead of tokens |
 | Daily Cost Alert | `0` | Turn the bar pill red when today's cost reaches this amount (`0` disables) |
 

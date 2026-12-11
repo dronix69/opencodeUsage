@@ -18,25 +18,11 @@ PluginSettings {
     SliderSetting {
         settingKey: "refreshInterval"
         label: I18n.trFor("opencodeUsage", "Refresh Interval")
-        description: I18n.trFor("opencodeUsage", "How often to re-read the OpenCode database.")
+        description: I18n.trFor("opencodeUsage", "How often to re-read the database and request your OpenCode Go limits from opencode.ai.")
         defaultValue: 60
         minimum: 15
         maximum: 300
         unit: "sec"
-    }
-
-    ToggleSetting {
-        settingKey: "showTokens"
-        label: I18n.trFor("opencodeUsage", "Show Tokens")
-        description: I18n.trFor("opencodeUsage", "Show input, output, and reasoning token counts in the popout.")
-        defaultValue: true
-    }
-
-    ToggleSetting {
-        settingKey: "showSessions"
-        label: I18n.trFor("opencodeUsage", "Show Session Count")
-        description: I18n.trFor("opencodeUsage", "Show how many sessions fall in each window in the popout.")
-        defaultValue: true
     }
 
     ToggleSetting {
