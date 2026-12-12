@@ -120,7 +120,7 @@ PluginComponent {
     function shareLine() {
         return I18n.trFor("opencodeUsage", "Today") + " " + tokenShare("today") + "%  ·  " +
                I18n.trFor("opencodeUsage", "7D") + " " + tokenShare("week") + "%  ·  " +
-               I18n.trFor("opencodeUsage", "30D") + " " + tokenShare("month") + "%"
+               I18n.trFor("opencodeUsage", "This Month") + " " + tokenShare("month") + "%"
     }
 
     // --- OpenCode Go subscription limits (from the API) ---
@@ -309,8 +309,6 @@ PluginComponent {
         PopoutComponent {
             id: popout
             headerText: I18n.trFor("opencodeUsage", "OpenCode Usage")
-            showCloseButton: true
-            closePopout: function () { popout.visible = false }
 
             Column {
                 width: parent.width - Theme.spacingM * 2
@@ -482,7 +480,7 @@ PluginComponent {
                             StyledText {
                                 text: root.fmtTokens(modelData.tokens) + "  ·  7D  ·  " +
                                       root.fmtTokens(Number(modelData.tokens_month) || 0) +
-                                      "  ·  30D  ·  " +
+                                      "  ·  " + I18n.trFor("opencodeUsage", "This Month") + "  ·  " +
                                       I18n.trFor("opencodeUsage", "local data")
                                 color: Theme.surfaceVariantText
                                 font.pixelSize: Theme.fontSizeSmall
@@ -538,10 +536,10 @@ PluginComponent {
                                 maxValue = Math.max(maxValue, Number(data[i].tokens) || 0)
                             if (maxValue <= 0) maxValue = 1
 
-                            var left = 5
-                            var right = width - 5
-                            var top = 8
-                            var bottom = height - 8
+                            var left = Theme.spacingXS
+                            var right = width - Theme.spacingXS
+                            var top = Theme.spacingS
+                            var bottom = height - Theme.spacingS
                             var step = data.length > 1 ? (right - left) / (data.length - 1) : 0
                             var points = []
 
@@ -570,23 +568,25 @@ PluginComponent {
                             for (var b = 1; b < points.length; b++)
                                 ctx.lineTo(points[b].x, points[b].y)
                             ctx.strokeStyle = Theme.surfaceText
-                            ctx.lineWidth = 2
+                            ctx.lineWidth = Theme.spacingXXS
                             ctx.stroke()
 
                             ctx.fillStyle = Theme.primary
                             for (var c = 0; c < points.length; c++) {
                                 ctx.beginPath()
-                                ctx.arc(points[c].x, points[c].y, 2.5, 0, Math.PI * 2)
+                                ctx.arc(points[c].x, points[c].y, Theme.spacingXXS, 0, Math.PI * 2)
                                 ctx.fill()
                             }
 
                             if (chartArea.hoveredIndex >= 0 && chartArea.hoveredIndex < points.length) {
                                 ctx.beginPath()
-                                ctx.arc(points[chartArea.hoveredIndex].x, points[chartArea.hoveredIndex].y, 5, 0, Math.PI * 2)
+                                ctx.arc(points[chartArea.hoveredIndex].x, points[chartArea.hoveredIndex].y,
+                                    Theme.spacingXS + Theme.spacingXXS / 2, 0, Math.PI * 2)
                                 ctx.fillStyle = Theme.surfaceText
                                 ctx.fill()
                                 ctx.beginPath()
-                                ctx.arc(points[chartArea.hoveredIndex].x, points[chartArea.hoveredIndex].y, 3, 0, Math.PI * 2)
+                                ctx.arc(points[chartArea.hoveredIndex].x, points[chartArea.hoveredIndex].y,
+                                    Theme.spacingXXS + Theme.spacingXXS / 2, 0, Math.PI * 2)
                                 ctx.fillStyle = Theme.primary
                                 ctx.fill()
                             }
@@ -601,8 +601,8 @@ PluginComponent {
 
                         onPositionChanged: function(mouse) {
                             var data = usageChart.chartData || []
-                            var left = 5
-                            var right = width - 5
+                            var left = Theme.spacingXS
+                            var right = width - Theme.spacingXS
                             if (data.length < 2 || mouse.x < left || mouse.x > right) {
                                 chartArea.hoveredIndex = -1
                                 return
@@ -618,9 +618,9 @@ PluginComponent {
                     StyledRect {
                         visible: chartArea.hoveredIndex >= 0 && chartArea.hoveredIndex < usageChart.chartData.length
                         x: Math.max(Theme.spacingXS, Math.min(parent.width - width - Theme.spacingXS, chartMouseArea.mouseX - width / 2))
-                        y: chartMouseArea.mouseY > height + 8
-                            ? chartMouseArea.mouseY - height - 8
-                            : chartMouseArea.mouseY + 8
+                        y: chartMouseArea.mouseY > height + Theme.spacingS
+                            ? chartMouseArea.mouseY - height - Theme.spacingS
+                            : chartMouseArea.mouseY + Theme.spacingS
                         width: tooltipText.implicitWidth + Theme.spacingS * 2
                         height: tooltipText.implicitHeight + Theme.spacingXS * 2
                         radius: Theme.cornerRadius
