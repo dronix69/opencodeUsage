@@ -1,10 +1,10 @@
 #!/bin/sh
-# Print one JSON line with local OpenCode spending for today, this week
-# (Monday start), and this month. Reads opencode.db in read-only mode.
+# Print one JSON line with local OpenCode spending for today, the last 7 days
+# (including today), and this month. Reads opencode.db in read-only mode.
 #
 # Windows are computed from per-message timestamps, so a session that spans
 # several days is attributed to the day the tokens were actually spent.
-# The 7-day window is rolling, matching the usage dashboard view.
+# The 7-day window matches the usage dashboard view.
 # Cache read/write tokens are included in the totals because they are part of
 # the real consumption.
 #
@@ -78,29 +78,67 @@ fi
 # Messages that do record a cost keep using it, so nothing changes for them.
 used_models=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" \
     "SELECT DISTINCT coalesce($provider_expr, 'local') || '::' || coalesce($model_expr, '') FROM $msg_table WHERE $role_filter;" 2>/dev/null)
-catalog=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" \
-    "SELECT json_extract(value, '\$.body') FROM kv WHERE key = 'models-dev:v2:catalog';" 2>/dev/null)
+# OpenCode has used several catalog layouts:
+#   v2: kv value is JSON with the provider map under .body and prices under
+#       models.<model>.cost.text.*.price.
+#   v7: kv value is JSON whose .base is gzip+base64 of an array of providers;
+#       each model's cost is an array of per-tier price objects.
+catalog_value=$(sqlite3 -readonly -cmd '.timeout 2000' "$db" \
+    "SELECT value FROM kv WHERE key LIKE 'models-dev:v%:catalog' ORDER BY time_updated DESC LIMIT 1;" 2>/dev/null)
+catalog=""
+if [ -n "$catalog_value" ]; then
+    catalog_b64=$(printf '%s' "$catalog_value" | jq -r \
+        'if type == "object" and (.base | type) == "string" then .base else empty end' 2>/dev/null)
+    if [ -n "$catalog_b64" ] && command -v base64 >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
+        catalog=$(printf '%s' "$catalog_b64" | base64 -d 2>/dev/null | gzip -dc 2>/dev/null)
+    elif [ -z "$catalog_b64" ]; then
+        catalog=$(printf '%s' "$catalog_value" | jq -c '.body // .' 2>/dev/null)
+    fi
+fi
 prices_json=$(printf '%s' "$catalog" | jq -Rs --arg rows "$used_models" '
     (fromjson? // {}) as $c
-    | reduce ($rows | split("\n")[] | select(length > 0)) as $key ({ }
-        ; ($key | index("::")) as $i
+    | reduce ($rows | split("\n")[] | select(length > 0)) as $key ({};
+        ($key | index("::")) as $i
         | if $i == null then .
           else ($key[:$i]) as $prov
           | ($key[$i + 2:]) as $model
-          | (($c[$prov] // {}) | (.models // {}) | (.[$model] // {}) | (.cost // {}) | (.text // {})) as $t
-          | ($t.input // {}) as $in
-          | ($t.output // {}) as $out
-          | ($in.cache // {}) as $cache
-          | .[$key] = {
-              i: ($in.price // 0),
-              cr: ($cache.read // $in.price // 0),
-              cw: (if ($cache.write | type) == "object" then ($cache.write | to_entries[0].value)
-                   elif $cache.write != null then $cache.write
-                   else ($in.price // 0) end),
-              o: ($out.price // 0),
-              r: ($out.reasoning // $out.price // 0)
-            }
-          end)
+          | (if ($c | type) == "array" then
+                (first($c[]
+                    | select((.info.id // .id // "") == $prov)
+                    | (.models // [])[]
+                    | select((.id // .modelID // "") == $model)) // {}) as $m
+                | ($m.cost[0] // {}) as $price
+                | {
+                    i: ($price.input // 0),
+                    cr: ($price.cache.read // $price.input // 0),
+                    cw: ($price.cache.write // $price.input // 0),
+                    o: ($price.output // 0),
+                    r: ($price.reasoning // $price.output // 0)
+                  }
+             else
+                (($c[$prov] // {}) | (.models // {}) | (.[$model] // {}) | (.cost // {})) as $cost
+                | ($cost.text // $cost) as $t
+                | ($t.input // {}) as $in
+                | ($t.output // {}) as $out
+                | ($in.cache // {}) as $cache
+                | (if ($in | type) == "number" then $in else ($in.price // 0) end) as $ip
+                | (if ($out | type) == "number" then $out else ($out.price // 0) end) as $op
+                | {
+                    i: $ip,
+                    cr: (if ($cache.read | type) == "number" then $cache.read
+                         elif ($cache.read | type) == "object" then $cache.read.price
+                         else $ip end),
+                    cw: (if ($cache.write | type) == "object" then ($cache.write | to_entries[0].value)
+                         elif $cache.write != null then $cache.write
+                         else $ip end),
+                    o: $op,
+                    r: (if ($out.reasoning | type) == "number" then $out.reasoning
+                        elif ($out.reasoning | type) == "object" then $out.reasoning.price
+                        else $op end)
+                  }
+             end) as $prices
+          | .[$key] = $prices
+        end)
 ' 2>/dev/null)
 [ -n "$prices_json" ] || prices_json='{}'
 # The sqlite3 CLI exposes bind parameters through .param, not argv.
@@ -137,7 +175,8 @@ pe AS (
             m.tin * coalesce(json_extract(pr.value, '$.i'), 0)
             + m.tcr * coalesce(json_extract(pr.value, '$.cr'), 0)
             + m.tcw * coalesce(json_extract(pr.value, '$.cw'), 0)
-            + (m.tout + m.tre) * coalesce(json_extract(pr.value, '$.r'), 0)
+            + m.tout * coalesce(json_extract(pr.value, '$.o'), 0)
+            + m.tre * coalesce(json_extract(pr.value, '$.r'), 0)
         ) / 1000000.0, 0) AS est_cost
     FROM m LEFT JOIN pr ON pr.key = m.pkey
 ),
@@ -215,6 +254,7 @@ usage AS (
         ), 0) AS tokens
     FROM $msg_table
     WHERE $role_filter
+      AND time_created >= CAST(strftime('%s', 'now', 'localtime', '-6 days', 'start of day') AS INTEGER) * 1000
     GROUP BY day
 )
 SELECT coalesce(json_group_array(json_object(
@@ -260,7 +300,8 @@ pe AS (
             m.tin * coalesce(json_extract(pr.value, '\$.i'), 0)
             + m.tcr * coalesce(json_extract(pr.value, '\$.cr'), 0)
             + m.tcw * coalesce(json_extract(pr.value, '\$.cw'), 0)
-            + (m.tout + m.tre) * coalesce(json_extract(pr.value, '\$.r'), 0)
+            + m.tout * coalesce(json_extract(pr.value, '\$.o'), 0)
+            + m.tre * coalesce(json_extract(pr.value, '\$.r'), 0)
         ) / 1000000.0, 0) AS est_cost
     FROM m LEFT JOIN pr ON pr.key = m.pkey
 ),

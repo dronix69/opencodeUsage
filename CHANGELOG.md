@@ -9,6 +9,16 @@ y el versionado [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Corregido
 
+- La estimación de coste vuelve a funcionar con el catálogo actual de OpenCode
+  (`models-dev:v7:catalog`, gzip+base64): se soportan tanto el formato nuevo en
+  array como el antiguo `v2` con `.body`.
+- La estimación separa el precio de los tokens de salida normales del precio de
+  razonamiento (`output` vs `reasoning`).
+- El panel muestra el motivo real cuando los límites no están disponibles
+  (`No API key`, `curl is not installed.`, `Limits unavailable`, etc.) en lugar
+  de decir siempre `No API key`.
+- El gráfico de 7 días filtra por fecha en SQL en vez de agrupar todo el
+  histórico.
 - Panel: el desglose por proveedor muestra ahora el coste de cada proveedor en
   los últimos 7 días y sus tokens del mes, en lugar del total global repetido en
   todas las filas.

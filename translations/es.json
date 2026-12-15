@@ -83,8 +83,17 @@
   "%1 requests · %2 Go tokens in the 5h window (local)": {
     "%1 requests · %2 Go tokens in the 5h window (local)": "%1 peticiones · %2 tokens Go en la ventana de 5 h (local)"
   },
-  "OpenCode Go: No API key": {
-    "OpenCode Go: No API key": "OpenCode Go: Sin clave API"
+  "OpenCode Go: %1": {
+    "OpenCode Go: %1": "OpenCode Go: %1"
+  },
+  "curl is not installed.": {
+    "curl is not installed.": "curl no está instalado."
+  },
+  "jq is not installed.": {
+    "jq is not installed.": "jq no está instalado."
+  },
+  "Limits unavailable": {
+    "Limits unavailable": "Límites no disponibles"
   },
   "Providers": {
     "Providers": "Proveedores"

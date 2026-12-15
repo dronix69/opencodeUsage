@@ -134,6 +134,17 @@ PluginComponent {
         return usageData !== null && usageData.limits !== undefined && usageData.limits.available === true
     }
 
+    function limitsUnavailableText() {
+        var reason = usageData && usageData.limits ? usageData.limits.reason : ""
+        if (reason === "no_curl")
+            return I18n.trFor("opencodeUsage", "curl is not installed.")
+        if (reason === "no_jq")
+            return I18n.trFor("opencodeUsage", "jq is not installed.")
+        if (reason === "no_key")
+            return I18n.trFor("opencodeUsage", "No API key")
+        return I18n.trFor("opencodeUsage", "Limits unavailable")
+    }
+
     function limitFor(key) {
         if (!limitsAvailable()) return null
         return usageData.limits[key] || null
@@ -359,7 +370,7 @@ PluginComponent {
                 StyledText {
                     text: root.limitsAvailable()
                         ? I18n.trFor("opencodeUsage", "OpenCode Go") + " · " + root.limitPercent("monthly") + "% " + I18n.trFor("opencodeUsage", "monthly")
-                        : I18n.trFor("opencodeUsage", "OpenCode Go: No API key")
+                        : I18n.trFor("opencodeUsage", "OpenCode Go: %1").arg(root.limitsUnavailableText())
                     color: root.limitsAvailable() ? Theme.primary : Theme.error
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.Bold
@@ -733,7 +744,7 @@ PluginComponent {
                                         id: limitPercent
                                         text: root.limitsAvailable()
                                             ? root.limitPercentText(modelData.key)
-                                            : I18n.trFor("opencodeUsage", "No API key")
+                                            : root.limitsUnavailableText()
                                         color: Theme.surfaceText
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.weight: Font.Bold

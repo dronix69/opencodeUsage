@@ -25,7 +25,7 @@ nunca guarda tu clave de API.
   OpenCode guarda en su propia base de datos.
 - Panel emergente con:
   - Tarjetas de resumen: tokens (7D), coste (7D) y número de modelos.
-  - Línea de reparto: hoy / 7D / 30D como porcentaje del total.
+  - Línea de reparto: hoy / 7D / mes actual como porcentaje del total.
   - Desglose por proveedor con barra de progreso.
   - Gráfico de uso de los últimos 7 días con detalle por día al pasar el cursor.
   - **Límites de OpenCode Go**: rolling (5 h), semanal y mensual con porcentaje
@@ -41,6 +41,7 @@ nunca guarda tu clave de API.
 | `sqlite3` | Leer `opencode.db` |
 | `jq` | Parsear JSON |
 | `curl` | Consultar los límites de OpenCode Go |
+| `base64`, `gzip` | Descomprimir el catálogo de precios de models.dev |
 | [OpenCode](https://opencode.ai) con uso local | Origen de los datos |
 
 ## Instalación
@@ -86,8 +87,8 @@ auth.json ──► API de opencode.ai ─┘
 1. El daemon ejecuta `fetch-usage.sh` cada `refreshInterval` segundos.
 2. El script consulta la base de datos y (si hay clave) el endpoint de uso de
    OpenCode Go, y escribe un único objeto JSON en el estado del plugin.
-3. El widget dibuja ese estado. Si no hay clave o no hay red, cae en los datos
-   locales y muestra `No API key`.
+3. El widget dibuja ese estado. Si no hay clave o falla la consulta, cae en los
+   datos locales y muestra el motivo (`No API key`, `Limits unavailable`, etc.).
 
 ## Ajustes
 

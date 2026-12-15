@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/quickshell/PLUGINS/plugin-schema.json",
   "id": "opencodeUsage",
   "name": "OpenCode Usage",
-  "description": "Show local OpenCode spending (cost and tokens) for today, this week, and this month, plus OpenCode Go subscription limits. Each refresh reads opencode.db and sends the OpenCode Go key from auth.json to opencode.ai.",
+  "description": "Show local OpenCode spending (cost and tokens) for today, the last 7 days, and this month, plus OpenCode Go subscription limits. Each refresh reads opencode.db and sends the OpenCode Go key from auth.json to opencode.ai.",
   "version": "1.1.1",
   "author": "Daniel Ferrada",
   "license": "MIT",
@@ -16,6 +16,6 @@
   "icon": "payments",
   "category": "monitoring",
   "requires_dms": ">=1.5.0",
-  "dependencies": ["sqlite3", "jq", "curl"],
+  "dependencies": ["sqlite3", "jq", "curl", "base64", "gzip"],
   "permissions": ["settings_read", "settings_write", "process"]
 }

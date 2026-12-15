@@ -26,7 +26,7 @@ the plugin never stores your API key.
   its own database.
 - Popout panel with:
   - Summary cards: tokens (7D), cost (7D) and number of models.
-  - Share line: today / 7D / 30D as a percentage of total usage.
+  - Share line: today / 7D / current month as a percentage of total usage.
   - Provider breakdown with progress bar.
   - Recent usage chart for the last 7 days with per-day hover details.
   - **OpenCode Go limits**: rolling (5 h), weekly and monthly percentages with a
@@ -42,6 +42,7 @@ the plugin never stores your API key.
 | `sqlite3` | Read `opencode.db` |
 | `jq` | Parse JSON |
 | `curl` | Fetch OpenCode Go limits |
+| `base64`, `gzip` | Decompress the models.dev pricing catalog |
 | [OpenCode](https://opencode.ai) with local usage | Source of the data |
 
 ## Install
@@ -86,8 +87,9 @@ auth.json ──► opencode.ai API ─┘
 1. The daemon runs `fetch-usage.sh` every `refreshInterval` seconds.
 2. The script queries the database and (when a key exists) the OpenCode Go usage
    endpoint, then writes a single JSON object to the plugin state.
-3. The widget renders that state. If there is no API key or the network is
-   unavailable, it falls back to local data and shows `No API key`.
+3. The widget renders that state. If there is no API key or the request fails,
+   it falls back to local data and shows the reason (`No API key`,
+   `Limits unavailable`, etc.).
 
 ## Settings
 
